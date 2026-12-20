@@ -147,9 +147,11 @@ app.post('/api/scan', async (req, res) => {
   try { url = await safeUrl(String(req.body.url || '')); } catch (e) { return res.status(400).json({ error: e.message || 'Invalid URL' }); }
   let browser;
   try {
-    browser = await chromium.launch();
+    browser = await chromium.launch({ args: ['--no-sandbox'] });
     const start = new URL(url), maxPages = Math.min(Math.max(+req.body.pages || 1, 1), 10);
-    const [a, b] = await Promise.all([scanOnce(browser, url, true), scanOnce(browser, url, false)]);
+    let a, b;
+    if (process.env.LOW_MEMORY) { a = await scanOnce(browser, url, true); b = await scanOnce(browser, url, false); }
+    else [a, b] = await Promise.all([scanOnce(browser, url, true), scanOnce(browser, url, false)]);
     const all = new Map();
     for (const [k, v] of a.found) all.set(k, { ...v, page: url, status: b.found.has(k) ? 'confirmed' : 'intermittent' });
     for (const [k, v] of b.found) if (!all.has(k)) all.set(k, { ...v, page: url, status: 'intermittent' });
@@ -183,4 +185,5 @@ app.post('/api/scan', async (req, res) => {
   } finally { if (browser) await browser.close(); }
 });
 
-app.listen(3000, () => console.log('Inspectra AI running at http://localhost:3000'));
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log('Inspectra AI running on port ' + PORT));
