@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inspectra AI</title>
+<style>
+:root{--bg:#10131c;--s:#181c28;--l:#262c3d;--t:#e6e9f2;--m:#8a92a8;--hi:#ff6b6b;--md:#f5b942;--lo:#6aa7ff;--ok:#5fd3a5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-serif;display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{background:var(--s);padding:20px 12px;border-right:1px solid var(--l);position:sticky;top:0;height:100vh;overflow:auto}
+.logo{font:800 26px Georgia,serif;letter-spacing:-1px;padding:0 10px}.logo i{font-style:normal;color:var(--lo)}.tag0{color:var(--m);font-size:12px;padding:0 10px 16px}
+nav a{display:block;padding:10px 12px;border-radius:6px;color:var(--m);text-decoration:none;margin-bottom:2px;cursor:pointer}
+nav a:hover{background:var(--l)}nav a.on{background:#1e2a47;color:var(--lo);font-weight:600}
+main{padding:24px 28px;min-width:0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+input,select{flex:1;min-width:200px;padding:13px;border-radius:6px;border:1px solid var(--l);background:var(--s);color:var(--t);font:15px ui-monospace,Consolas,monospace}
+select{flex:0;min-width:0;font-family:inherit}
+button{padding:13px 24px;border:0;border-radius:6px;background:var(--lo);color:#08101e;font-weight:700;font-size:15px;cursor:pointer}
+button.g{background:var(--l);color:var(--t)}button:disabled{opacity:.5}:focus-visible{outline:2px solid var(--md);outline-offset:2px}
+h2{margin:0 0 16px;font-size:22px}.msg{color:var(--m)}
+.top{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.score{background:var(--s);padding:16px 26px;border-radius:6px;text-align:center}.score b{display:block;font:800 60px/1 Georgia,serif}.score span{color:var(--m)}
+.shot{flex:1;min-width:240px;max-width:460px;border-radius:6px;border:1px solid var(--l)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:20px}
+.stat{background:var(--s);padding:14px 18px;border-radius:6px;cursor:pointer}.stat b{display:block;font-size:26px}.stat span{color:var(--m);font-size:13px}
+.is{background:var(--s);border-left:4px solid var(--l);padding:12px 16px;margin-bottom:8px;border-radius:0 6px 6px 0}
+.is.high{border-color:var(--hi)}.is.medium{border-color:var(--md)}.is.low{border-color:var(--lo)}
+.is h3{margin:0 0 4px;font-size:15px}.is code{display:block;color:var(--m);font-size:12px;word-break:break-all;margin-bottom:6px}
+.tg{font-size:11px;padding:2px 8px;border-radius:10px;margin-left:8px;background:var(--l);font-weight:400}.tg.c{background:#5a2a2a}
+.fix{color:var(--ok);font-size:13px}
+table{width:100%;border-collapse:collapse;background:var(--s);border-radius:6px;overflow:hidden}td,th{padding:9px 12px;text-align:left;border-bottom:1px solid var(--l);word-break:break-all;font-size:13px}th{color:var(--m)}
+.ai{background:var(--s);border-left:4px solid var(--lo);padding:14px 18px;margin-bottom:16px}
+pre{background:var(--bg);padding:10px;border-radius:4px;overflow:auto;font-size:13px}.bad{color:var(--hi)}.good{color:var(--ok)}
+
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center;padding:36px;border:1px solid var(--l);border-radius:10px;margin-bottom:20px;background-color:var(--s);background-image:linear-gradient(rgba(106,167,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(106,167,255,.07) 1px,transparent 1px);background-size:28px 28px}
+.hero h1{font:800 clamp(34px,5vw,56px)/1.05 Georgia,serif;letter-spacing:-1.5px;margin:0 0 14px}
+.hero p{color:var(--m);font-size:17px;max-width:46ch;margin:0 0 24px}.hero button{font-size:17px;padding:15px 32px}
+.mock{background:var(--bg);border:1px solid var(--l);border-radius:8px;overflow:hidden;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.tb{display:flex;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--l)}.dot{width:9px;height:9px;border-radius:50%;background:var(--l)}
+.tb .url{margin-left:8px;font:12px ui-monospace,Consolas,monospace;color:var(--m)}.tb em{margin-left:auto;font:normal 11px system-ui;color:var(--m)}
+.mock .row{padding:9px 12px;border-left:3px solid var(--l);margin:10px;background:var(--s);font-size:13px;border-radius:0 4px 4px 0}
+.mock .row small{display:block;color:var(--m);font:11px ui-monospace,Consolas,monospace}.mock .row.g{color:var(--ok);font:12px ui-monospace,Consolas,monospace}
+.scanline{position:absolute;left:0;right:0;height:2px;background:var(--lo);box-shadow:0 0 14px var(--lo);animation:sl 3.4s ease-in-out infinite}
+@keyframes sl{0%{top:38px;opacity:0}15%,85%{opacity:.9}100%{top:100%;opacity:0}}
+@media(prefers-reduced-motion:reduce){.scanline{display:none}}
+.caps{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:20px}
+.cap{background:var(--s);padding:16px;border-radius:6px;border-top:3px solid var(--lo)}.cap b{display:block;margin-bottom:4px}.cap span{color:var(--m);font-size:13px}
+.steps{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px}.stp{flex:1;min-width:200px;background:var(--s);padding:14px 16px;border-radius:6px;color:var(--m);font-size:14px}.stp b{display:block;color:var(--t);font-size:15px}.stp i{font:normal 800 24px Georgia,serif;color:var(--lo);margin-right:10px;float:left}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding:22px}}
+.clk{cursor:pointer}.clk:hover td{background:var(--l)}
+@media(max-width:760px){body{display:block}aside{position:static;height:auto}nav{display:flex;overflow:auto;gap:4px}nav a{white-space:nowrap}}
+@media print{aside,.bar,.noprint{display:none}body{display:block;background:#fff;color:#000}.is,.stat,.score,table{background:#fff;border:1px solid #ccc}}
+</style></head><body>
+<aside><div class="logo">INSPECTRA <i>AI</i></div><div class="tag0">Website Maintenance Agent</div><nav id="nav"></nav></aside>
+<main>
+<div id="v"></div></main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N=[['dashboard','Dashboard'],['scanner','Website Scanner'],['crawl','Full Website Crawling'],['bugs','Bug Detection'],['links','Link Testing'],['chatbot','Chatbot Testing'],['console','Console & Functions'],['network','Network & API'],['perf','Advanced Performance'],['security','Security Scanner'],['ai','AI Analysis'],['reports','Reports'],['settings','Settings']];
+let D=null,busy='',err='',U='',view=location.hash.slice(1)||'dashboard',AI=false;
+let S={pages:3};try{S=JSON.parse(localStorage.getItem('sx_set'))||S}catch{}
+let H=[];try{H=JSON.parse(localStorage.getItem('sx_hist'))||[]}catch{}
+fetch('/api/health').then(r=>r.json()).then(j=>{AI=j.ai;render()}).catch(()=>{});
+const col=g=>({A:'var(--ok)',B:'var(--ok)',C:'var(--md)',D:'var(--md)',F:'var(--hi)'}[g]);
+const card=i=>`<div class="is ${i.sev}"><h3>${esc(i.type)}<span class="tg ${i.status==='confirmed'?'c':''}">${i.status}</span></h3><code>${esc(i.msg)}</code><div class="fix">Fix: ${esc(i.fix)}</div></div>`;
+const list=cats=>{const l=D.issues.filter(i=>cats.includes(i.cat));return l.length?l.map(card).join(''):'<p class="msg">No issues found in this category.</p>'};
+const cnt=c=>D.issues.filter(i=>c.includes(i.cat)).length;
+const tbl=(h,rows)=>`<table><tr>${h.map(x=>'<th>'+x+'</th>').join('')}</tr>${rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')}</table>`;
+const hist=()=>`<p class="msg">Click a site to scan it again. The link is filled in and the scan starts automatically.</p><table><tr><th>Site</th><th>Score</th><th>Time</th></tr>${H.map((s,i)=>`<tr class="clk" onclick="openScan(${i})"><td>${esc(s.url)}</td><td>${s.score} (${s.grade})</td><td>${new Date(s.t).toLocaleString()}</td></tr>`).join('')}</table>`;
+function openScan(i){if(busy)return;U=H[i].url;err='';go('scanner');scan()}
+const V={
+dashboard:()=>{const cs=[['Bugs',['bug'],'bugs'],['Console',['console'],'console'],['Network',['network'],'network'],['Security',['security'],'security'],['Performance',['performance'],'perf'],['Links',['links'],'links']];
+return `<div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Dashboard</h2><button onclick="go('scanner')">Start scanning</button></div><div class="top"><div class="score"><b style="color:${col(D.grade)}">${D.score}</b><span>Health score, grade ${D.grade}</span></div>${D.shot?`<img class="shot" src="${D.shot}" alt="Screenshot of scanned site">`:''}</div>
+<div class="grid">${cs.map(([n,c,v])=>`<div class="stat" onclick="go('${v}')"><b>${cnt(c)}</b><span>${n} issues</span></div>`).join('')}<div class="stat" onclick="go('crawl')"><b>${D.pages.length}</b><span>Pages scanned</span></div><div class="stat"><b>${(D.loadMs/1000).toFixed(1)}s</b><span>Load time</span></div></div>
+<h2>Recent scans</h2>${hist()}`},
+scanner:()=>`<h2>Website Scanner</h2><div class="bar"><input id="u" value="${esc(U)}" placeholder="https://example.com" oninput="U=this.value" onkeydown="if(event.key==='Enter')scan()" ${busy?'disabled':''}><button id="b" onclick="scan()" ${busy?'disabled':''}>${busy?'Scanning...':'Scan website'}</button></div>`+(busy||err||(D?`<p class="msg">${esc(D.url)} scanned on ${new Date(D.scannedAt||D.t).toLocaleString()}, twice. Confirmed issues appeared in both scans; intermittent ones in only one.</p>${list(['bug','console','network','security','performance','links'])}`:'<p class="msg">Paste a website link above and press Scan website.</p>')),
+crawl:()=>`<h2>Full Website Crawling</h2><p class="msg">${D.pages.length} page(s) crawled (limit set in Settings).</p>${tbl(['Page','Status','Load (ms)'],D.pages.map(p=>[p.url,p.status||'failed',p.loadMs]))}`,
+bugs:()=>`<h2>Bug Detection</h2>${list(['bug','console'])}`,
+links:()=>{const br=D.links.filter(l=>l.status===0||l.status===404||l.status===410||l.status>=500).length;return `<h2>Link Testing</h2><p class="msg">${D.links.length} links checked, ${br} broken.</p>${tbl(['Link','Status'],D.links.map(l=>[l.url,l.status||'no response']))}`},
+chatbot:()=>`<h2>Chatbot Testing</h2><div class="ai">${D.chatbot?`Chatbot detected: <b>${esc(D.chatbot)}</b>. The widget script loaded without blocking the page.`:'No chatbot widget detected on the main page.'}</div>`,
+console:()=>`<h2>Console & Functions</h2>${list(['console'])}`,
+network:()=>`<h2>Network & API</h2><div class="grid"><div class="stat"><b>${D.perf.requests}</b><span>Requests</span></div><div class="stat"><b>${D.perf.kb} KB</b><span>Transferred</span></div><div class="stat"><b>${cnt(['network'])}</b><span>Failed or error calls</span></div></div>${list(['network'])}`,
+perf:()=>{const p=D.perf;return `<h2>Advanced Performance</h2><div class="grid">${[['TTFB',p.ttfb+' ms'],['First paint',p.fcp+' ms'],['DOM ready',p.dcl+' ms'],['Full load',p.load+' ms'],['Requests',p.requests],['Page weight',p.kb+' KB']].map(([a,b])=>`<div class="stat"><b>${b}</b><span>${a}</span></div>`).join('')}</div>${list(['performance'])}`},
+security:()=>`<h2>Security Scanner</h2><p class="msg">Exposed keys are masked. Keys are never tested for validity.</p>${list(['security'])}`,
+ai:()=>{const a=D.ai;return `<h2>AI Analysis</h2>`+(a?`<div class="ai"><p>${esc(a.summary)}</p>${(a.fixes||[]).map(f=>`<b>${esc(f.issue)}</b><pre class="bad">${esc(f.before)}</pre><pre class="good">${esc(f.after)}</pre>`).join('')}</div>`:'<p class="msg">AI analysis is off. Set ANTHROPIC_API_KEY and restart the server (see Settings).</p>')},
+reports:()=>`<h2>Reports</h2><p class="msg">Export the full report of the last scan.</p><button onclick="dl()">Download JSON</button> <button class="g" onclick="print()">Print / Save as PDF</button>`,
+settings:()=>`<h2>Settings</h2><p>Pages to crawl: <select id="pg" onchange="S.pages=+this.value;localStorage.setItem('sx_set',JSON.stringify(S))">${[1,3,5,10].map(n=>`<option ${S.pages==n?'selected':''}>${n}</option>`).join('')}</select></p><p>AI analysis: <b style="color:${AI?'var(--ok)':'var(--md)'}">${AI?'enabled':'disabled'}</b></p><p class="msg">Windows: set ANTHROPIC_API_KEY=your_key. Mac/Linux: export ANTHROPIC_API_KEY=your_key. Then restart with npm start.</p>`};
+function welcome(){const C=[['Bug Detection','JS exceptions, console errors, broken functions','var(--hi)'],['Security Scanner','Exposed API keys and missing security headers','var(--hi)'],['Full Website Crawling','Follows internal pages automatically','var(--lo)'],['Link Testing','Finds broken and dead links','var(--md)'],['Network & API','Failed calls, 4xx/5xx errors, CORS issues','var(--lo)'],['Advanced Performance','Load time, first paint, page weight','var(--md)'],['Chatbot Testing','Detects chat widgets on the site','var(--ok)'],['AI Analysis','Root causes and before/after code fixes','var(--ok)']];
+return `<section class="hero"><div><h1>Paste a link. Find every bug.</h1><p>Inspectra AI opens your website like a real browser, scans it twice to separate real bugs from noise, crawls its pages and explains how to fix each issue.</p><button onclick="go('scanner')">Start scanning</button></div>
+<div class="mock" aria-hidden="true"><div class="tb"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://your-site.com</span><em>Sample report</em></div><div class="scanline"></div>
+<div class="row" style="border-color:var(--hi)">Exposed API key<small>AIza8f2...Xk9 found in app.js</small></div>
+<div class="row" style="border-color:var(--md)">Broken link<small>/pricing-old (404)</small></div>
+<div class="row" style="border-color:var(--lo)">Missing security header<small>content-security-policy</small></div>
+<div class="row g">fix: move the key to a backend .env file</div></div></section>
+<div class="caps">${C.map(c=>`<div class="cap" style="border-color:${c[2]}"><b>${c[0]}</b><span>${c[1]}</span></div>`).join('')}</div>
+<div class="steps"><div class="stp"><i>1</i><b>Paste the link</b>Go to Website Scanner</div><div class="stp"><i>2</i><b>Two scans plus crawl</b>Confirmed vs intermittent issues</div><div class="stp"><i>3</i><b>Score and fixes</b>Dashboard, reports, AI code fixes</div></div>`
++(H.length?`<h2>Recent scans</h2>${hist()}`:'')}
+function render(){$('nav').innerHTML=N.map(([id,n])=>`<a class="${id===view?'on':''}" onclick="go('${id}')">${n}</a>`).join('');
+let x;
+if(view==='scanner')x=V.scanner();
+else if(busy)x=busy;
+else if(view==='settings')x=V.settings();
+else if(!D)x=view==='dashboard'?welcome():`<p class="msg">No scan yet.</p><button onclick="go('scanner')">Start scanning</button>`;
+else x=V[view]();
+$('v').innerHTML=x}
+function go(v){view=v;location.hash=v;render()}
+function dl(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...D,shot:undefined},null,2)],{type:'application/json'}));a.download='inspectra-report.json';a.click()}
+async function scan(){const u=U.trim();if(!u)return;err='';
+busy=`<p class="msg">Scanning ${esc(u)}: two independent scans, crawling up to ${S.pages} page(s), testing links. This can take 30-90 seconds.</p>`;render();
+try{const r=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:u,pages:S.pages})});const d=await r.json();busy='';
+if(d.error)err=`<p class="msg">${esc(d.error)}</p>`;else{D=d;H=[{...d,shot:null,t:d.scannedAt},...H].slice(0,8);try{localStorage.setItem('sx_hist',JSON.stringify(H))}catch{}}}
+catch{busy='';err='<p class="msg">Server not reachable. Run npm start first.</p>'}
+render()}
+render();
+</script></body></html>

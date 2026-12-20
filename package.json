@@ -1,0 +1,8 @@
+{
+  "name": "inspectra-ai",
+  "version": "1.0.0",
+  "description": "Paste a link. Find every bug.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^4.19.2", "playwright": "^1.47.0" }
+}
