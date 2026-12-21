@@ -55,7 +55,7 @@ pre{background:var(--bg);padding:10px;border-radius:4px;overflow:auto;font-size:
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const N=[['dashboard','Dashboard'],['scanner','Website Scanner'],['crawl','Full Website Crawling'],['bugs','Bug Detection'],['links','Link Testing'],['chatbot','Chatbot Testing'],['console','Console & Functions'],['network','Network & API'],['perf','Advanced Performance'],['security','Security Scanner'],['ai','AI Analysis'],['reports','Reports'],['settings','Settings']];
-let ME='',D=null,busy='',err='',U='',view=location.hash.slice(1)||'dashboard',AI=false;
+let ctl,ME='',D=null,busy='',err='',U='',view=location.hash.slice(1)||'dashboard',AI=false;
 let S={pages:3};try{S=JSON.parse(localStorage.getItem('sx_set'))||S}catch{}
 let H=[];try{H=(JSON.parse(localStorage.getItem('sx_hist'))||[]).map(s=>({url:s.url,score:s.score,grade:s.grade,t:s.t||s.scannedAt}))}catch{}
 fetch('/api/me').then(r=>r.ok?r.json():Promise.reject()).then(j=>{ME=j.name;$('me').textContent=j.name+' ('+j.email+')';render()}).catch(()=>{location='/login.html'});
@@ -105,11 +105,12 @@ $('v').innerHTML=x}
 async function logout(){await fetch('/api/logout',{method:'POST'});location='/login.html'}
 function go(v){view=v;location.hash=v;render()}
 function dl(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...D,shot:undefined},null,2)],{type:'application/json'}));a.download='inspectra-report.json';a.click()}
+function stopScan(){if(ctl)ctl.abort()}
 async function scan(){const u=U.trim();if(!u)return;err='';
-busy=`<p class="msg">Scanning ${esc(u)}: two independent scans, crawling up to ${S.pages} page(s), testing links. This can take 30-90 seconds.</p>`;render();
-try{const r=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:u,pages:S.pages})});if(r.status===401){location='/login.html';return}const d=await r.json();busy='';
+busy=`<p class="msg">Scanning ${esc(u)}: two independent scans, crawling up to ${S.pages} page(s), testing links. This can take 30-90 seconds.</p><button class="g" onclick="stopScan()">Stop scanning</button>`;render();
+try{const r=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:u,pages:S.pages}),signal:(ctl=new AbortController()).signal});if(r.status===401){location='/login.html';return}const d=await r.json();busy='';
 if(d.error)err=`<p class="msg">${esc(d.error)}</p>`;else{D=d;H=[{url:d.url,score:d.score,grade:d.grade,t:d.scannedAt},...H].slice(0,500);try{localStorage.setItem('sx_hist',JSON.stringify(H))}catch{}}}
-catch{busy='';err='<p class="msg">Server not reachable. Run npm start first.</p>'}
+catch(e){busy='';err=e.name==='AbortError'?'<p class="msg">Scan stopped.</p>':'<p class="msg">Server not reachable. Run npm start first.</p>'}
 render()}
 render();
 </script></body></html>

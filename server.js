@@ -8,8 +8,18 @@ app.use(express.json());
 // ---------- Authentication (email + password, scrypt hashing, signed session cookie) ----------
 const DATA = path.join(__dirname, 'data'); fs.mkdirSync(DATA, { recursive: true });
 const UF = path.join(DATA, 'users.json');
-const loadU = () => { try { return JSON.parse(fs.readFileSync(UF, 'utf8')); } catch { return {}; } };
-const saveU = u => fs.writeFileSync(UF, JSON.stringify(u, null, 2));
+// Users are kept in Upstash Redis when its env vars are set (survives restarts on Render); otherwise in data/users.json.
+const RU = process.env.UPSTASH_REDIS_REST_URL, RT = process.env.UPSTASH_REDIS_REST_TOKEN, useRedis = !!(RU && RT);
+const redis = async cmd => {
+  const r = await fetch(RU, { method: 'POST', headers: { Authorization: 'Bearer ' + RT, 'content-type': 'application/json' }, body: JSON.stringify(cmd) });
+  const j = await r.json(); if (j.error) throw new Error(j.error); return j.result;
+};
+const loadU = async () => {
+  if (useRedis) return JSON.parse((await redis(['GET', 'sx_users'])) || '{}');
+  try { return JSON.parse(fs.readFileSync(UF, 'utf8')); } catch { return {}; }
+};
+const saveU = async u => { if (useRedis) await redis(['SET', 'sx_users', JSON.stringify(u)]); else fs.writeFileSync(UF, JSON.stringify(u, null, 2)); };
+const ah = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => { console.error(e.message); res.status(500).json({ error: 'Storage error. Please try again.' }); });
 const SECRET = process.env.SESSION_SECRET || (() => {
   const f = path.join(DATA, 'secret.txt');
   try { return fs.readFileSync(f, 'utf8'); } catch { const k = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, k); return k; }
@@ -31,25 +41,25 @@ const limited = k => { const f = fails.get(k); return f && f.n >= 5 && Date.now(
 const addFail = k => { const f = fails.get(k); fails.set(k, { n: (f && Date.now() - f.t < 600000 ? f.n : 0) + 1, t: Date.now() }); };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-app.post('/api/signup', (req, res) => {
+app.post('/api/signup', ah(async (req, res) => {
   const name = String(req.body.name || '').trim().slice(0, 60), email = String(req.body.email || '').trim().toLowerCase(), pw = String(req.body.password || '');
   if (name.length < 2) return res.status(400).json({ error: 'Enter your name' });
   if (!EMAIL.test(email)) return res.status(400).json({ error: 'Enter a valid email address' });
   if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return res.status(400).json({ error: 'Password needs 8+ characters with letters and numbers' });
-  const users = loadU();
+  const users = await loadU();
   if (users[email]) return res.status(409).json({ error: 'An account with this email already exists' });
   const salt = crypto.randomBytes(16).toString('hex');
   users[email] = { name, salt, hash: hashPw(pw, salt), created: new Date().toISOString() };
-  saveU(users); setSession(req, res, { email, name }); res.json({ ok: true });
-});
-app.post('/api/login', (req, res) => {
+  await saveU(users); setSession(req, res, { email, name }); res.json({ ok: true });
+}));
+app.post('/api/login', ah(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase(), pw = String(req.body.password || ''), key = req.ip + email;
   if (limited(key)) return res.status(429).json({ error: 'Too many attempts. Try again in 10 minutes.' });
-  const u = loadU()[email];
+  const u = (await loadU())[email];
   const good = u && crypto.timingSafeEqual(Buffer.from(hashPw(pw, u.salt), 'hex'), Buffer.from(u.hash, 'hex'));
   if (!good) { addFail(key); return res.status(401).json({ error: 'Incorrect email or password' }); }
   fails.delete(key); setSession(req, res, { email, name: u.name }); res.json({ ok: true });
-});
+}));
 app.post('/api/logout', (req, res) => { res.setHeader('Set-Cookie', 'sx_session=; Path=/; Max-Age=0'); res.json({ ok: true }); });
 app.get('/api/me', (req, res) => { const u = getUser(req); u ? res.json({ name: u.name, email: u.email }) : res.status(401).json({ error: 'Not logged in' }); });
 app.get(['/', '/index.html'], (req, res) => getUser(req) ? res.sendFile(path.join(__dirname, 'public', 'index.html')) : res.redirect('/login.html'));
@@ -210,7 +220,8 @@ app.get('/api/health', (q, r) => r.json({ ai: !!(process.env.GEMINI_API_KEY || p
 app.post('/api/scan', requireAuth, async (req, res) => {
   let url;
   try { url = await safeUrl(String(req.body.url || '')); } catch (e) { return res.status(400).json({ error: e.message || 'Invalid URL' }); }
-  let browser;
+  let browser, aborted = false;
+  res.on('close', () => { if (!res.writableFinished) { aborted = true; if (browser) browser.close().catch(() => {}); } });
   try {
     browser = await chromium.launch({ args: ['--no-sandbox'] });
     const start = new URL(url), maxPages = Math.min(Math.max(+req.body.pages || 1, 1), 10);
@@ -224,7 +235,7 @@ app.post('/api/scan', requireAuth, async (req, res) => {
     const enqueue = ls => ls.forEach(l => { try { const u = new URL(l); u.hash = '';
       if (u.hostname === start.hostname && !/\.(pdf|jpe?g|png|gif|svg|zip|mp4)$/i.test(u.pathname) && !seen.has(u.href)) { seen.add(u.href); queue.push(u.href); } } catch {} });
     enqueue(a.links);
-    while (pages.length < maxPages && queue.length) {
+    while (pages.length < maxPages && queue.length && !aborted) {
       const u = queue.shift();
       try {
         const r = await scanOnce(browser, u, false);
@@ -252,4 +263,4 @@ app.post('/api/scan', requireAuth, async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log('Inspectra AI running on port ' + PORT));
+app.listen(PORT, () => console.log('Inspectra AI running on port ' + PORT + (useRedis ? ' (accounts: Redis)' : ' (accounts: local file)')));
