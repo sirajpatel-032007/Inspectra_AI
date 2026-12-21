@@ -1,8 +1,59 @@
 const express = require('express'), dns = require('dns').promises, net = require('net');
 const { chromium } = require('playwright');
+const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json());
-app.use(express.static('public'));
+
+// ---------- Authentication (email + password, scrypt hashing, signed session cookie) ----------
+const DATA = path.join(__dirname, 'data'); fs.mkdirSync(DATA, { recursive: true });
+const UF = path.join(DATA, 'users.json');
+const loadU = () => { try { return JSON.parse(fs.readFileSync(UF, 'utf8')); } catch { return {}; } };
+const saveU = u => fs.writeFileSync(UF, JSON.stringify(u, null, 2));
+const SECRET = process.env.SESSION_SECRET || (() => {
+  const f = path.join(DATA, 'secret.txt');
+  try { return fs.readFileSync(f, 'utf8'); } catch { const k = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, k); return k; }
+})();
+const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 64).toString('hex');
+const sign = p => { const b = Buffer.from(JSON.stringify(p)).toString('base64url'); return b + '.' + crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); };
+const getUser = req => {
+  const m = /(?:^|; )sx_session=([^;]+)/.exec(req.headers.cookie || ''); if (!m) return null;
+  const [b, sig] = m[1].split('.'); if (!b || !sig) return null;
+  const ok = crypto.createHmac('sha256', SECRET).update(b).digest('base64url');
+  if (sig.length !== ok.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(ok))) return null;
+  try { const p = JSON.parse(Buffer.from(b, 'base64url').toString()); return p.exp > Date.now() ? p : null; } catch { return null; }
+};
+const setSession = (req, res, u) => res.setHeader('Set-Cookie',
+  `sx_session=${sign({ email: u.email, name: u.name, exp: Date.now() + 7 * 864e5 })}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${7 * 86400}${req.secure ? '; Secure' : ''}`);
+const requireAuth = (req, res, next) => getUser(req) ? next() : res.status(401).json({ error: 'Please log in' });
+const fails = new Map();
+const limited = k => { const f = fails.get(k); return f && f.n >= 5 && Date.now() - f.t < 600000; };
+const addFail = k => { const f = fails.get(k); fails.set(k, { n: (f && Date.now() - f.t < 600000 ? f.n : 0) + 1, t: Date.now() }); };
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+app.post('/api/signup', (req, res) => {
+  const name = String(req.body.name || '').trim().slice(0, 60), email = String(req.body.email || '').trim().toLowerCase(), pw = String(req.body.password || '');
+  if (name.length < 2) return res.status(400).json({ error: 'Enter your name' });
+  if (!EMAIL.test(email)) return res.status(400).json({ error: 'Enter a valid email address' });
+  if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return res.status(400).json({ error: 'Password needs 8+ characters with letters and numbers' });
+  const users = loadU();
+  if (users[email]) return res.status(409).json({ error: 'An account with this email already exists' });
+  const salt = crypto.randomBytes(16).toString('hex');
+  users[email] = { name, salt, hash: hashPw(pw, salt), created: new Date().toISOString() };
+  saveU(users); setSession(req, res, { email, name }); res.json({ ok: true });
+});
+app.post('/api/login', (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase(), pw = String(req.body.password || ''), key = req.ip + email;
+  if (limited(key)) return res.status(429).json({ error: 'Too many attempts. Try again in 10 minutes.' });
+  const u = loadU()[email];
+  const good = u && crypto.timingSafeEqual(Buffer.from(hashPw(pw, u.salt), 'hex'), Buffer.from(u.hash, 'hex'));
+  if (!good) { addFail(key); return res.status(401).json({ error: 'Incorrect email or password' }); }
+  fails.delete(key); setSession(req, res, { email, name: u.name }); res.json({ ok: true });
+});
+app.post('/api/logout', (req, res) => { res.setHeader('Set-Cookie', 'sx_session=; Path=/; Max-Age=0'); res.json({ ok: true }); });
+app.get('/api/me', (req, res) => { const u = getUser(req); u ? res.json({ name: u.name, email: u.email }) : res.status(401).json({ error: 'Not logged in' }); });
+app.get(['/', '/index.html'], (req, res) => getUser(req) ? res.sendFile(path.join(__dirname, 'public', 'index.html')) : res.redirect('/login.html'));
+app.use(express.static('public', { index: false }));
 
 const KEYS = [
   ['Google API key', /AIza[0-9A-Za-z_\-]{35}/g],
@@ -156,7 +207,7 @@ async function aiFix(url, issues) {
 }
 
 app.get('/api/health', (q, r) => r.json({ ai: !!(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY) }));
-app.post('/api/scan', async (req, res) => {
+app.post('/api/scan', requireAuth, async (req, res) => {
   let url;
   try { url = await safeUrl(String(req.body.url || '')); } catch (e) { return res.status(400).json({ error: e.message || 'Invalid URL' }); }
   let browser;

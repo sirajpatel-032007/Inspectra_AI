@@ -44,19 +44,21 @@ pre{background:var(--bg);padding:10px;border-radius:4px;overflow:auto;font-size:
 .cap{background:var(--s);padding:16px;border-radius:6px;border-top:3px solid var(--lo)}.cap b{display:block;margin-bottom:4px}.cap span{color:var(--m);font-size:13px}
 .steps{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px}.stp{flex:1;min-width:200px;background:var(--s);padding:14px 16px;border-radius:6px;color:var(--m);font-size:14px}.stp b{display:block;color:var(--t);font-size:15px}.stp i{font:normal 800 24px Georgia,serif;color:var(--lo);margin-right:10px;float:left}
 @media(max-width:760px){.hero{grid-template-columns:1fr;padding:22px}}
+.me{margin-top:20px;padding:14px 10px 0;border-top:1px solid var(--l);color:var(--m);font-size:13px}.me span{display:block;margin-bottom:8px;color:var(--t)}.me button{padding:8px 16px;font-size:13px}
 .clk{cursor:pointer}.clk:hover td{background:var(--l)}
 @media(max-width:760px){body{display:block}aside{position:static;height:auto}nav{display:flex;overflow:auto;gap:4px}nav a{white-space:nowrap}}
 @media print{aside,.bar,.noprint{display:none}body{display:block;background:#fff;color:#000}.is,.stat,.score,table{background:#fff;border:1px solid #ccc}}
 </style></head><body>
-<aside><div class="logo">INSPECTRA <i>AI</i></div><div class="tag0">Website Maintenance Agent</div><nav id="nav"></nav></aside>
+<aside><div class="logo">INSPECTRA <i>AI</i></div><div class="tag0">Website Maintenance Agent</div><nav id="nav"></nav><div class="me"><span id="me"></span><button class="g" onclick="logout()">Log out</button></div></aside>
 <main>
 <div id="v"></div></main>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const N=[['dashboard','Dashboard'],['scanner','Website Scanner'],['crawl','Full Website Crawling'],['bugs','Bug Detection'],['links','Link Testing'],['chatbot','Chatbot Testing'],['console','Console & Functions'],['network','Network & API'],['perf','Advanced Performance'],['security','Security Scanner'],['ai','AI Analysis'],['reports','Reports'],['settings','Settings']];
-let D=null,busy='',err='',U='',view=location.hash.slice(1)||'dashboard',AI=false;
+let ME='',D=null,busy='',err='',U='',view=location.hash.slice(1)||'dashboard',AI=false;
 let S={pages:3};try{S=JSON.parse(localStorage.getItem('sx_set'))||S}catch{}
 let H=[];try{H=(JSON.parse(localStorage.getItem('sx_hist'))||[]).map(s=>({url:s.url,score:s.score,grade:s.grade,t:s.t||s.scannedAt}))}catch{}
+fetch('/api/me').then(r=>r.ok?r.json():Promise.reject()).then(j=>{ME=j.name;$('me').textContent=j.name+' ('+j.email+')';render()}).catch(()=>{location='/login.html'});
 fetch('/api/health').then(r=>r.json()).then(j=>{AI=j.ai;render()}).catch(()=>{});
 const col=g=>({A:'var(--ok)',B:'var(--ok)',C:'var(--md)',D:'var(--md)',F:'var(--hi)'}[g]);
 const card=i=>`<div class="is ${i.sev}"><h3>${esc(i.type)}<span class="tg ${i.status==='confirmed'?'c':''}">${i.status}</span></h3><code>${esc(i.msg)}</code><div class="fix">Fix: ${esc(i.fix)}</div></div>`;
@@ -83,7 +85,7 @@ ai:()=>{const a=D.ai;return `<h2>AI Analysis</h2>`+(a?`<div class="ai"><p>${esc(
 reports:()=>`<h2>Reports</h2><p class="msg">Export the full report of the last scan.</p><button onclick="dl()">Download JSON</button> <button class="g" onclick="print()">Print / Save as PDF</button>`,
 settings:()=>`<h2>Settings</h2><p>Pages to crawl: <select id="pg" onchange="S.pages=+this.value;localStorage.setItem('sx_set',JSON.stringify(S))">${[1,3,5,10].map(n=>`<option ${S.pages==n?'selected':''}>${n}</option>`).join('')}</select></p><p>AI analysis: <b style="color:${AI?'var(--ok)':'var(--md)'}">${AI?'enabled':'disabled'}</b></p><p class="msg">Windows: set GEMINI_API_KEY=your_key. Mac/Linux: export GEMINI_API_KEY=your_key. Then restart with npm start. On Render, add it under Environment.</p>`};
 function welcome(){const C=[['Bug Detection','JS exceptions, console errors, broken functions','var(--hi)'],['Security Scanner','Exposed API keys and missing security headers','var(--hi)'],['Full Website Crawling','Follows internal pages automatically','var(--lo)'],['Link Testing','Finds broken and dead links','var(--md)'],['Network & API','Failed calls, 4xx/5xx errors, CORS issues','var(--lo)'],['Advanced Performance','Load time, first paint, page weight','var(--md)'],['Chatbot Testing','Detects chat widgets on the site','var(--ok)'],['AI Analysis','Root causes and before/after code fixes','var(--ok)']];
-return `<section class="hero"><div><h1>Paste a link. Find every bug.</h1><p>Inspectra AI opens your website like a real browser, scans it twice to separate real bugs from noise, crawls its pages and explains how to fix each issue.</p><button onclick="go('scanner')">Start scanning</button></div>
+return `<p class="msg">Welcome, ${esc(ME)}</p><section class="hero"><div><h1>Paste a link. Find every bug.</h1><p>Inspectra AI opens your website like a real browser, scans it twice to separate real bugs from noise, crawls its pages and explains how to fix each issue.</p><button onclick="go('scanner')">Start scanning</button></div>
 <div class="mock" aria-hidden="true"><div class="tb"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://your-site.com</span><em>Sample report</em></div><div class="scanline"></div>
 <div class="row" style="border-color:var(--hi)">Exposed API key<small>AIza8f2...Xk9 found in app.js</small></div>
 <div class="row" style="border-color:var(--md)">Broken link<small>/pricing-old (404)</small></div>
@@ -100,11 +102,12 @@ else if(view==='settings')x=V.settings();
 else if(!D)x=view==='dashboard'?welcome():`<p class="msg">No scan yet.</p><button onclick="go('scanner')">Start scanning</button>`;
 else x=V[view]();
 $('v').innerHTML=x}
+async function logout(){await fetch('/api/logout',{method:'POST'});location='/login.html'}
 function go(v){view=v;location.hash=v;render()}
 function dl(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...D,shot:undefined},null,2)],{type:'application/json'}));a.download='inspectra-report.json';a.click()}
 async function scan(){const u=U.trim();if(!u)return;err='';
 busy=`<p class="msg">Scanning ${esc(u)}: two independent scans, crawling up to ${S.pages} page(s), testing links. This can take 30-90 seconds.</p>`;render();
-try{const r=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:u,pages:S.pages})});const d=await r.json();busy='';
+try{const r=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:u,pages:S.pages})});if(r.status===401){location='/login.html';return}const d=await r.json();busy='';
 if(d.error)err=`<p class="msg">${esc(d.error)}</p>`;else{D=d;H=[{url:d.url,score:d.score,grade:d.grade,t:d.scannedAt},...H].slice(0,500);try{localStorage.setItem('sx_hist',JSON.stringify(H))}catch{}}}
 catch{busy='';err='<p class="msg">Server not reachable. Run npm start first.</p>'}
 render()}

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in - Inspectra AI</title>
+<style>
+:root{--blue:#0b57d0;--red:#b3261e;--line:#747775}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;color:#1f1f1f;
+background:radial-gradient(900px 500px at 20% 10%,#1b2a4d,transparent),radial-gradient(700px 500px at 90% 90%,#1a2340,transparent),#0e1320}
+.card{background:#fff;width:100%;max-width:450px;border-radius:28px;padding:44px 40px 36px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.logo{font:800 24px Georgia,serif;letter-spacing:-.5px;text-align:center;color:#10131c}.logo i{font-style:normal;color:var(--blue)}
+h1{font:400 24px/1.3 system-ui,sans-serif;text-align:center;margin:18px 0 6px}.sub{text-align:center;margin:0 0 28px;font-size:16px}
+.f{position:relative;margin-bottom:16px}.f input{width:100%;height:56px;padding:22px 14px 6px;border:1px solid var(--line);border-radius:4px;font:16px inherit;outline:none;background:#fff;color:#1f1f1f}
+.f label{position:absolute;left:14px;top:17px;color:#5f6368;font-size:16px;pointer-events:none;transition:.15s;background:transparent}
+.f input:focus+label,.f input:not(:placeholder-shown)+label{top:6px;font-size:12px}.f input:focus{border:2px solid var(--blue);padding:21px 13px 6px}.f input:focus+label{color:var(--blue)}
+.f.bad input{border-color:var(--red)}.err{color:var(--red);font-size:13px;min-height:20px;margin:-6px 0 10px}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #dadce0;border-radius:16px;padding:4px 12px;margin:0 auto 22px;cursor:pointer;font-size:14px;background:#fff}
+.chipw{text-align:center}.row{display:flex;justify-content:space-between;align-items:center;margin-top:30px}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:20px;padding:10px 24px;font:500 14px inherit;cursor:pointer}.btn:disabled{opacity:.6}.btn:hover{box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.lnk{background:none;border:0;color:var(--blue);font:500 14px inherit;cursor:pointer;padding:8px 0}
+.chk{display:flex;gap:8px;align-items:center;margin:4px 0 0;font-size:14px;cursor:pointer}.chk input{width:18px;height:18px}
+.meter{height:4px;background:#e3e3e3;border-radius:2px;margin:-8px 0 4px;overflow:hidden}.meter i{display:block;height:100%;width:0;transition:.2s}
+.hint{font-size:12px;color:#5f6368;margin-bottom:12px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+</style></head><body>
+<main class="card"><div class="logo">INSPECTRA <i>AI</i></div><div id="app"></div></main>
+<script>
+const $=s=>document.querySelector(s),app=$('#app'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;let em='';
+fetch('/api/me').then(r=>{if(r.ok)location='/'}).catch(()=>{});
+const fld=(id,label,type,val,ac)=>`<div class="f" id="f-${id}"><input id="${id}" type="${type}" placeholder=" " value="${esc(val||'')}" autocomplete="${ac||'off'}"><label for="${id}">${label}</label></div>`;
+const err=m=>{$('#err').textContent=m||''};
+const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});return{ok:r.ok,d:await r.json().catch(()=>({error:'Server error'}))}};
+const show=(id,box)=>{$(id).onchange=e=>box.forEach(i=>$(i).type=e.target.checked?'text':'password')};
+function stepEmail(){app.innerHTML=`<h1>Sign in</h1><p class="sub">to continue to Inspectra AI</p><form id="fm">${fld('email','Email','email',em,'username')}<div class="err" id="err"></div>
+<div class="row"><button type="button" class="lnk" onclick="signup()">Create account</button><button class="btn">Next</button></div></form>`;
+$('#email').focus();$('#fm').onsubmit=e=>{e.preventDefault();em=$('#email').value.trim().toLowerCase();if(!EMAIL.test(em)){$('#f-email').classList.add('bad');return err('Enter a valid email address')}stepPass()}}
+function stepPass(){app.innerHTML=`<h1>Welcome</h1><div class="chipw"><span class="chip" onclick="stepEmail()" title="Use another account">${esc(em)} &#9662;</span></div><form id="fm">${fld('pw','Enter your password','password','','current-password')}<div class="err" id="err"></div>
+<label class="chk"><input type="checkbox" id="sp"> Show password</label><div class="row"><button type="button" class="lnk" onclick="signup()">Create account</button><button class="btn" id="go">Sign in</button></div></form>`;
+$('#pw').focus();show('#sp',['#pw']);$('#fm').onsubmit=async e=>{e.preventDefault();$('#go').disabled=true;const r=await post('/api/login',{email:em,password:$('#pw').value});
+if(r.ok)location='/';else{$('#go').disabled=false;$('#f-pw').classList.add('bad');err(r.d.error)}}}
+function signup(){app.innerHTML=`<h1>Create your account</h1><p class="sub">to start using Inspectra AI</p><form id="fm">${fld('nm','Full name','text','','name')}${fld('em2','Email','email',em,'username')}${fld('p1','Password','password','','new-password')}<div class="meter"><i id="mt"></i></div><div class="hint" id="ht">Use 8+ characters with letters and numbers.</div>${fld('p2','Confirm password','password','','new-password')}<div class="err" id="err"></div>
+<label class="chk"><input type="checkbox" id="sp"> Show passwords</label><div class="row"><button type="button" class="lnk" onclick="stepEmail()">Sign in instead</button><button class="btn" id="go">Create account</button></div></form>`;
+$('#nm').focus();show('#sp',['#p1','#p2']);
+$('#p1').oninput=()=>{const p=$('#p1').value;let n=(p.length>=8)+(/[a-z]/.test(p)&&/[A-Z]/.test(p))+/\d/.test(p)+/[^A-Za-z0-9]/.test(p)+(p.length>=12);
+$('#mt').style.width=(n*20)+'%';$('#mt').style.background=['#b3261e','#b3261e','#e8a200','#e8a200','#1e8e3e','#1e8e3e'][n];$('#ht').textContent=p?['Very weak','Weak','Fair','Good','Strong','Very strong'][n]:'Use 8+ characters with letters and numbers.'};
+$('#fm').onsubmit=async e=>{e.preventDefault();const name=$('#nm').value.trim(),email=$('#em2').value.trim().toLowerCase(),p=$('#p1').value;
+if(name.length<2)return err('Enter your name');if(!EMAIL.test(email))return err('Enter a valid email address');
+if(p.length<8||!/[A-Za-z]/.test(p)||!/\d/.test(p))return err('Password needs 8+ characters with letters and numbers');if(p!==$('#p2').value)return err('Passwords do not match');
+$('#go').disabled=true;const r=await post('/api/signup',{name,email,password:p});if(r.ok)location='/';else{$('#go').disabled=false;err(r.d.error)}}}
+stepEmail();
+</script></body></html>
