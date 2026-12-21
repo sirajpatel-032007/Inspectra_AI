@@ -124,24 +124,38 @@ async function checkLinks(list) {
   return out;
 }
 async function aiFix(url, issues) {
-  if (!process.env.ANTHROPIC_API_KEY || !issues.length) return null;
+  const gk = process.env.GEMINI_API_KEY, ak = process.env.ANTHROPIC_API_KEY;
+  if ((!gk && !ak) || !issues.length) return null;
+  const prompt = `You are a senior web debugger. Site: ${url}. Issues:\n` +
+    issues.slice(0, 12).map(i => `[${i.sev}] ${i.type}: ${i.msg}`).join('\n') +
+    `\nReturn ONLY JSON: {"summary":"max 80 words on root causes","fixes":[{"issue":"short title","before":"buggy code","after":"fixed code"}]} for the 4 most important issues. If exact code is unknown, show the typical pattern.`;
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-6', max_tokens: 1500, temperature: 0,
-        messages: [{ role: 'user', content: `You are a senior web debugger. Site: ${url}. Issues:\n` +
-          issues.slice(0, 12).map(i => `[${i.sev}] ${i.type}: ${i.msg}`).join('\n') +
-          `\nReturn ONLY JSON: {"summary":"max 80 words on root causes","fixes":[{"issue":"short title","before":"buggy code","after":"fixed code"}]} for the 4 most important issues. If exact code is unknown, show the typical pattern.` }],
-      }),
-    });
-    const t = (await r.json()).content?.[0]?.text || '';
+    let t;
+    if (gk) {
+      const m = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': gk },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }),
+      });
+      const j = await r.json();
+      if (!r.ok) return { error: j.error?.message || 'Gemini error ' + r.status };
+      t = j.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } else {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': ak, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 1500, temperature: 0, messages: [{ role: 'user', content: prompt }] }),
+      });
+      const j = await r.json();
+      if (!r.ok) return { error: j.error?.message || 'Claude error ' + r.status };
+      t = j.content?.[0]?.text || '';
+    }
     return JSON.parse(t.replace(/```json|```/g, '').trim());
-  } catch { return null; }
+  } catch (e) { return { error: e.message }; }
 }
 
-app.get('/api/health', (q, r) => r.json({ ai: !!process.env.ANTHROPIC_API_KEY }));
+app.get('/api/health', (q, r) => r.json({ ai: !!(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY) }));
 app.post('/api/scan', async (req, res) => {
   let url;
   try { url = await safeUrl(String(req.body.url || '')); } catch (e) { return res.status(400).json({ error: e.message || 'Invalid URL' }); }
@@ -178,8 +192,9 @@ app.post('/api/scan', async (req, res) => {
     issues.forEach(i => pen += { high: 10, medium: 4, low: 1 }[i.sev] * (i.status === 'confirmed' ? 1 : 0.5));
     const score = Math.max(0, Math.round(100 - pen));
     const grade = score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : score >= 40 ? 'D' : 'F';
-    const ai = await aiFix(url, issues.filter(i => i.status !== 'intermittent'));
-    res.json({ url, loadMs: a.loadMs, score, grade, shot: a.img, issues, ai, pages, links: linkRes, perf: a.perf, chatbot: a.chatbot, scannedAt: new Date().toISOString() });
+    const aiRes = await aiFix(url, issues.filter(i => i.status !== 'intermittent'));
+    const ai = aiRes && !aiRes.error ? aiRes : null, aiError = aiRes?.error || null;
+    res.json({ url, loadMs: a.loadMs, score, grade, shot: a.img, issues, ai, aiError, pages, links: linkRes, perf: a.perf, chatbot: a.chatbot, scannedAt: new Date().toISOString() });
   } catch (e) {
     res.status(500).json({ error: 'Could not open the site: ' + e.message.split('\n')[0] });
   } finally { if (browser) await browser.close(); }

@@ -6,9 +6,9 @@ Setup (needs Node.js 18+):
     npm start
 Open http://localhost:3000
 
-Optional AI summary (Claude): set ANTHROPIC_API_KEY before npm start
-    Windows:  set ANTHROPIC_API_KEY=your_key
-    Mac/Linux: export ANTHROPIC_API_KEY=your_key
+Optional AI summary (Gemini): set GEMINI_API_KEY before npm start
+    Windows:  set GEMINI_API_KEY=your_key
+    Mac/Linux: export GEMINI_API_KEY=your_key
 
 Demo tip: scan a test page you made with deliberate bugs (broken image, console.error, fake key like AIza + 35 chars).
 
