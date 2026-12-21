@@ -56,14 +56,14 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c
 const N=[['dashboard','Dashboard'],['scanner','Website Scanner'],['crawl','Full Website Crawling'],['bugs','Bug Detection'],['links','Link Testing'],['chatbot','Chatbot Testing'],['console','Console & Functions'],['network','Network & API'],['perf','Advanced Performance'],['security','Security Scanner'],['ai','AI Analysis'],['reports','Reports'],['settings','Settings']];
 let D=null,busy='',err='',U='',view=location.hash.slice(1)||'dashboard',AI=false;
 let S={pages:3};try{S=JSON.parse(localStorage.getItem('sx_set'))||S}catch{}
-let H=[];try{H=JSON.parse(localStorage.getItem('sx_hist'))||[]}catch{}
+let H=[];try{H=(JSON.parse(localStorage.getItem('sx_hist'))||[]).map(s=>({url:s.url,score:s.score,grade:s.grade,t:s.t||s.scannedAt}))}catch{}
 fetch('/api/health').then(r=>r.json()).then(j=>{AI=j.ai;render()}).catch(()=>{});
 const col=g=>({A:'var(--ok)',B:'var(--ok)',C:'var(--md)',D:'var(--md)',F:'var(--hi)'}[g]);
 const card=i=>`<div class="is ${i.sev}"><h3>${esc(i.type)}<span class="tg ${i.status==='confirmed'?'c':''}">${i.status}</span></h3><code>${esc(i.msg)}</code><div class="fix">Fix: ${esc(i.fix)}</div></div>`;
 const list=cats=>{const l=D.issues.filter(i=>cats.includes(i.cat));return l.length?l.map(card).join(''):'<p class="msg">No issues found in this category.</p>'};
 const cnt=c=>D.issues.filter(i=>c.includes(i.cat)).length;
 const tbl=(h,rows)=>`<table><tr>${h.map(x=>'<th>'+x+'</th>').join('')}</tr>${rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')}</table>`;
-const hist=()=>`<p class="msg">Click a site to scan it again. The link is filled in and the scan starts automatically.</p><table><tr><th>Site</th><th>Score</th><th>Time</th></tr>${H.map((s,i)=>`<tr class="clk" onclick="openScan(${i})"><td>${esc(s.url)}</td><td>${s.score} (${s.grade})</td><td>${new Date(s.t).toLocaleString()}</td></tr>`).join('')}</table>`;
+const hist=()=>`<p class="msg">${H.length} scan(s) saved. Click a site to scan it again. The link is filled in and the scan starts automatically.</p><div style="max-height:420px;overflow:auto"><table><tr><th>Site</th><th>Score</th><th>Time</th></tr>${H.map((s,i)=>`<tr class="clk" onclick="openScan(${i})"><td>${esc(s.url)}</td><td>${s.score} (${s.grade})</td><td>${new Date(s.t).toLocaleString()}</td></tr>`).join('')}</table></div>`;
 function openScan(i){if(busy)return;U=H[i].url;err='';go('scanner');scan()}
 const V={
 dashboard:()=>{const cs=[['Bugs',['bug'],'bugs'],['Console',['console'],'console'],['Network',['network'],'network'],['Security',['security'],'security'],['Performance',['performance'],'perf'],['Links',['links'],'links']];
@@ -105,7 +105,7 @@ function dl(){const a=document.createElement('a');a.href=URL.createObjectURL(new
 async function scan(){const u=U.trim();if(!u)return;err='';
 busy=`<p class="msg">Scanning ${esc(u)}: two independent scans, crawling up to ${S.pages} page(s), testing links. This can take 30-90 seconds.</p>`;render();
 try{const r=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:u,pages:S.pages})});const d=await r.json();busy='';
-if(d.error)err=`<p class="msg">${esc(d.error)}</p>`;else{D=d;H=[{...d,shot:null,t:d.scannedAt},...H].slice(0,8);try{localStorage.setItem('sx_hist',JSON.stringify(H))}catch{}}}
+if(d.error)err=`<p class="msg">${esc(d.error)}</p>`;else{D=d;H=[{url:d.url,score:d.score,grade:d.grade,t:d.scannedAt},...H].slice(0,500);try{localStorage.setItem('sx_hist',JSON.stringify(H))}catch{}}}
 catch{busy='';err='<p class="msg">Server not reachable. Run npm start first.</p>'}
 render()}
 render();
