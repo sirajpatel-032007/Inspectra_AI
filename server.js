@@ -9,17 +9,20 @@ app.use(express.json());
 const DATA = path.join(__dirname, 'data'); fs.mkdirSync(DATA, { recursive: true });
 const UF = path.join(DATA, 'users.json');
 // Users are kept in Upstash Redis when its env vars are set (survives restarts on Render); otherwise in data/users.json.
-const RU = process.env.UPSTASH_REDIS_REST_URL, RT = process.env.UPSTASH_REDIS_REST_TOKEN, useRedis = !!(RU && RT);
+const clean = v => String(v || '').trim().replace(/^["']|["']$/g, '').trim();
+let RU = clean(process.env.UPSTASH_REDIS_REST_URL).replace(/\/+$/, ''); const RT = clean(process.env.UPSTASH_REDIS_REST_TOKEN);
+if (RU && !/^https?:\/\//i.test(RU)) RU = 'https://' + RU;
+const useRedis = !!(RU && RT);
 const redis = async cmd => {
   const r = await fetch(RU, { method: 'POST', headers: { Authorization: 'Bearer ' + RT, 'content-type': 'application/json' }, body: JSON.stringify(cmd) });
-  const j = await r.json(); if (j.error) throw new Error(j.error); return j.result;
+  const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error('Upstash ' + r.status + ': ' + (j.error || 'request failed')); return j.result;
 };
 const loadU = async () => {
   if (useRedis) return JSON.parse((await redis(['GET', 'sx_users'])) || '{}');
   try { return JSON.parse(fs.readFileSync(UF, 'utf8')); } catch { return {}; }
 };
 const saveU = async u => { if (useRedis) await redis(['SET', 'sx_users', JSON.stringify(u)]); else fs.writeFileSync(UF, JSON.stringify(u, null, 2)); };
-const ah = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => { console.error(e.message); res.status(500).json({ error: 'Storage error. Please try again.' }); });
+const ah = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => { console.error('Storage error:', e.message); res.status(500).json({ error: 'Storage error. Please try again.' }); });
 const SECRET = process.env.SESSION_SECRET || (() => {
   const f = path.join(DATA, 'secret.txt');
   try { return fs.readFileSync(f, 'utf8'); } catch { const k = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, k); return k; }
@@ -264,3 +267,4 @@ app.post('/api/scan', requireAuth, async (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log('Inspectra AI running on port ' + PORT + (useRedis ? ' (accounts: Redis)' : ' (accounts: local file)')));
+if (useRedis) redis(['PING']).then(() => console.log('Redis connection OK')).catch(e => console.error('Redis connection FAILED:', e.message));
